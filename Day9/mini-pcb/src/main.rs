@@ -31,15 +31,18 @@ struct Scheduler {
 impl Scheduler {
     fn spawn(&mut self) {
         let pid = self.next_pid;
+        let mut regs = [0u64; 32];
+        regs[10] = pid as u64;
+        let sepc = 0x1000 + pid as u64 * 4;
 
         let pcb = Pcb {
             pid,
             state: State::Ready,
-            regs: [0; 32],
-            sepc: 0,
+            regs,
+            sepc,
             stack: Vec::new(),
 
-            saved_regs: [0;32],
+            saved_regs: regs,           // ⭐ 初始寄存器
             saved_sepc: 0,
         };
         self.ready.push_back(pcb);  // spawn：新进程进队尾
@@ -51,14 +54,20 @@ impl Scheduler {
 
         if let Some(mut cur) = self.current.take() {
             cur.state = State::Ready;
-            println!("pid = {}", cur.pid);
+            cur.saved_regs = cur.regs;
+            cur.saved_sepc = cur.sepc;
+
+            println!("[save] pid = {}, a0={}", cur.pid, cur.regs[10]);
             self.ready.push_back(cur);
         }
         // ② 从队首取下一个任务
         match self.ready.pop_front() {
             Some(mut next) => {
                 next.state = State::Running;
-                println!("pid = {}",next.pid);
+                next.regs = next.saved_regs;
+                next.sepc = next.saved_sepc;
+
+                println!("[load] pid = {}, a0 = {}, sepc = {:#x}", next.pid, next.regs[10], next.sepc);
                 self.current = Some(next);
                 true
             }
@@ -89,6 +98,5 @@ fn main() {
 
     println!("ready 里有 {} 个", s.ready.len());
 
-    s.schedule();
-    s.schedule();
+    s.run(10);
 }

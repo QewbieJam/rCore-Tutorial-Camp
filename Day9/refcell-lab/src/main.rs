@@ -1,10 +1,14 @@
 use std::cell::RefCell;
 
-struct MyCell<T> { inner: RefCell<T> }
+struct MyCell<T> {
+    inner: RefCell<T>
+}
 
 impl<T> MyCell<T> {
     fn new(v: T) -> Self {
-        Self { inner: RefCell::new(v) }
+        Self {
+            inner: RefCell::new(v)
+        }
     }
 
     fn with_mut<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
