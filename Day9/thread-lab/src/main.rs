@@ -8,7 +8,6 @@ struct AddrSpace {
     satp: u64,
 }
 
-
 impl AddrSpace {
     fn new(pid: u32) -> Self {
         AddrSpace {
@@ -57,12 +56,15 @@ impl Thread {
             self.tid, self.name, self.sepc, a.pid
         );
     }
-
-
 }
 
 
 fn main() {
 
+    let aspace = Arc::new(Mutex::new(AddrSpace::new(1)));
+
+    let t1 = Thread::new(1, "worker-a", 0x1004, Arc::strong_count(&aspace));
+
+    let t2 = Thread::new(2, "worker-b", 0x1008, Arc::strong_count(&aspace));
 
 }
