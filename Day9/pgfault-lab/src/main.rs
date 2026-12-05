@@ -30,6 +30,7 @@ impl Access {
 struct Fault {
     scause: u64,
     stval: usize,
+    sepc: usize,
 }
 
 struct Trap {
@@ -37,7 +38,6 @@ struct Trap {
     stval: usize,
     sepc: usize,
 }
-
 
 
 
@@ -145,8 +145,7 @@ impl PageTable {
 
 
     // 【核心】Sv39 三级地址翻译: 失败时返回 trap 现场 —— 12.2
-    fn translate(&self, va: usize， access: Access) -> Result<usize, Fault> {
-
+    fn translate(&self, va: usize, access: Access, pc: usize) -> Result<usize, Fault> {
 
         let mut ppn = self.root_ppn;
         let levels = ["L2", "L1", "L0"];
@@ -155,20 +154,17 @@ impl PageTable {
             let vpn = (va >> (12 + (2 - level_idx) * 9)) & 0x1FF;
 
             // 调用辅助函数，解构 addr 和 pte
-            let (pte_addr, pte) = self.read_pte(ppn, vpn) {
-                let vpn = (va >> (12 + (2 - level_idx) * 9)) & 0x1FF;
-
-                let (pte_addr, pte) = match self.read_pte(ppn, vpn) {
-                    Some(x) => x,
-                    None => {
-                        println!("[{}] ppn={:#x} idx={} -> V=0, 翻译失败", level_name, ppn, vpn);
-                        return Err(Fault {
-                            scause: access.scause(), 
-                            stval: va,
-                        });
-                    }
+            let (pte_addr, pte) = match self.read_pte(ppn, vpn) {
+                Some(x) => x,
+                None => {
+                    println!("[{}] ppn={:#x} idx={} -> V=0, 翻译失败", level_name, ppn, vpn);
+                    return Err(Fault {
+                        scause: access.scause(),
+                        stval: va,
+                        sepc: pc,
+                    });
                 }
-            }
+            };
 
             let is_leaf = (pte & 0b1110) != 0;
             let next_ppn = pte >> 10;
@@ -191,6 +187,7 @@ impl PageTable {
         Err(Fault {
             scause: access.scause(),
             stval: va,
+            sepc: pc, 
         })
     }
 }
@@ -200,7 +197,7 @@ fn demand_page(pt: &mut PageTable, alloc: &mut FrameAlloc, l0_ppn: usize, va: us
     let vpn0 = (va >> 12) & 0x1FF;
     let frame = alloc.alloc_page();
     println!(" [alloc] 分配物理页 {:#x} ", frame);
-    pt.map(l0_ppn, vpn0, framee >> 12, V | R | W);      // 
+    pt.map(l0_ppn, vpn0, frame >> 12, V | R | W);      // 
     println!(" [sfence.vma] 冲刷 TLB (模拟) ");
 }
 
@@ -216,7 +213,7 @@ fn trap_handler(trap: &mut Trap, pt: &mut PageTable, alloc: &mut FrameAlloc, l0_
             trap.sepc += 4;
         }
         _ => {
-            println!(" -> 位置 scause "),
+            println!(" -> 位置 scause ");
         }
     }
 }
@@ -243,10 +240,10 @@ fn main() {
     pt.map(l0_ppn, 1, f >> 12, V | R | W);      // 把页号写进 L0 页表第 1 项
 
     println!("\n--- 1. 访问已映射的 0x1000 ---\n");
-    println!("{:x?}\n", pt.translate(0x1000, Access::Load).map_err(|e| (e.scause, e.stval)));
+    println!("{:x?}\n", pt.translate(0x1000, Access::Load, 0x10a0).map_err(|e| (e.scause, e.stval)));
 
     println!("\n--- 2. 访问未映射的 0x2000 ---\n");
-    match pt.translate(0x2000, Access::Load) {
+    match pt.translate(0x2000, Access::Load, 0x10a4) {
         Ok(pa) => {
             println!("{:#x}", pa)
         }
@@ -259,13 +256,13 @@ fn main() {
             println!("--- trap handler ---");
             trap_handler(&mut t, &mut pt, &mut frame_alloc, l0_ppn);
             println!("--- after sret then retry ---");
-            println!("{:x?}", pt.translate(0x2000, Access::Load).map_err(|e| (e.scause, e.stval)));
+            println!("{:x?}", pt.translate(0x2000, Access::Load, 0x10a4).map_err(|e| (e.scause, e.stval)));
         }
     }
 
     println!("\n--- 3. 同一个未映射地址，谁访问决定 scause ---\n");
-    for(name, acc) in [("取指", Access::Load), ("读", Access::Load), ("写", Access::Store)] {
-        if let Err(e) = pt.trranslatee(0x3000, acc) {
+    for(name, acc) in [("取指", Access::Fetch), ("读", Access::Load), ("写", Access::Store)] {
+        if let Err(e) = pt.translate(0x3000, acc, 0x10a8) {
             println!("{name}: scause={} stval={:#x}", e.scause, e.stval);
         }
     }
