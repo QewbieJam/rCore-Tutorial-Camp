@@ -63,8 +63,18 @@ fn main() {
 
     let aspace = Arc::new(Mutex::new(AddrSpace::new(1)));
 
-    let t1 = Thread::new(1, "worker-a", 0x1004, Arc::strong_count(&aspace));
+    let t1 = Thread::new(1, "worker-a", 0x1004, Arc::clone(&aspace));
 
-    let t2 = Thread::new(2, "worker-b", 0x1008, Arc::strong_count(&aspace));
+    let t2 = Thread::new(2, "worker-b", 0x1008, Arc::clone(&aspace));
+
+    t1.run();
+    t2.run();
+
+    t1.aspace.lock().unwrap().map(0x8020_0000);
+    t2.aspace.lock().unwrap().map(0x8020_1000);
+
+
+    println!("\n");
+    println!("t2 看到的页框数 = {}", t2.aspace.lock().unwrap().frames.len());
 
 }
