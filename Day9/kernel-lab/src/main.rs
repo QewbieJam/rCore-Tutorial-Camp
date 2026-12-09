@@ -4,8 +4,8 @@ struct TrapContext {
     x: [u64; 32],       // 定义 32 个通用寄存器, 各 64 位
     sstatus: u64,       // 定义 Supervisor Status 寄存器, 64 位, CSR
     sepc:u64,           // 定义 Supervisor Exception Program Counter 寄存器, 64 位, CSR
-    scause: u64,        // 定义 Supervisor Cause 寄存器, 64 位, CSR
-    stval: u64,         // 定义 Supervisor Trap Value 寄存器, 64 位, CSR
+    // scause: u64,        // 定义 Supervisor Cause 寄存器, 64 位, CSR
+    // stval: u64,         // 定义 Supervisor Trap Value 寄存器, 64 位, CSR
 }
 
 
@@ -23,18 +23,15 @@ impl Cpu {
             x: self.x,
             sstatus: self.sstatus,
             sepc: self.sepc,
-            scause: self.scause,
-            stval: self.stval,
         }
     }
     fn restore(&mut self, ctx: &TrapContext) {
         self.x = ctx.x;
         self.sstatus = ctx.sstatus;
         self.sepc = ctx.sepc;
-        self.scause = ctx.scause;
-        self.stval = ctx.stval;
     }
 }
+
 
 
 fn main() {
@@ -60,5 +57,19 @@ fn main() {
     ctx.x[10] = 10000;
     cpu.restore(&ctx);
     println!("PRINT: After restored, cpu.x[10] = {:#x}", cpu.x[10]);
+
+    // 4 KB 内核栈, 使用 u64 数组模拟
+    let mut kstack = [0u64; 512];
+
+    // TrapContext 占用 34 个 u64, 存放栈顶
+    let base = 512 - 34;
+    
+    kstack[base..base + 32].copy_from_slice(&ctx.x);
+    kstack[base + 32] = ctx.sstatus;
+    kstack[base + 33] = ctx.sepc;
+    
+    println!("PRINT: kstack[{}] = {} (a0)", base + 10, kstack[base + 10]);  // 之前修改的 x[10], 也就是 a0 寄存器
+    println!("PRINT: kstack[{}] = {:#x} (sepc)", base + 33, kstack[base + 33]);
+
 
 }
