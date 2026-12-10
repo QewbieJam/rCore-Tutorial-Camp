@@ -7,8 +7,7 @@ struct TrapContext {
     x: [u64; 32],       // 定义 32 个通用寄存器, 各 64 位
     sstatus: u64,       // 定义 Supervisor Status 寄存器, 64 位, CSR
     sepc:u64,           // 定义 Supervisor Exception Program Counter 寄存器, 64 位, CSR
-    // scause: u64,        
-    // stval: u64,         
+
 }
 
 
@@ -49,6 +48,26 @@ fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
     let slot = sp as *mut TrapContext;
     unsafe { slot.write(cpu.save()) };
     slot
+}
+
+
+fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext) {        // 对于裸指针 slot，对它的操作都需要添加 unsafe
+    let mut ctx = unsafe { slot.read() };
+    println!("[ TRAP ] sepc = {:#x}, scause = {:#x}, stval = {:#x}", ctx.sepc, cpu.scause, cpu.stval);
+
+    match cpu.scause {
+        8 => {
+            println!("PRINT: System Call, sepc += 4");
+            ctx.sepc += 4;                  // sepc 永远指向那条“还没算完成”的指令
+            unsafe { slot.write(ctx)};
+        }
+        12 | 13 | 15 => {
+            println!("ERROR: Page Fault");
+        }
+        _ => {
+            panic!("ERROR: Unsupported scause: {:#x}", cpu.scause);
+        }
+    }
 }
 
 
@@ -102,21 +121,19 @@ fn main() {
     println!("PRINT: Initialization, cpu.sscratch = {:#x}", cpu.sscratch);
 
     let user_sp = 0x1000_0000u64;           // 用户态 sp
-    // let mut sp = user_sp;
-    // let tmp = cpu.sscratch;
-    // cpu.sscratch = sp;
-    // sp = tmp;
 
-    // // 内核栈和用户栈的 sp 互换后，TrapContext 就用来在内核栈中保存用户进程的 x[32]、sstatus、sepc
-    // println!("PRINT: CPU Sscratch = {:#x}, User Sp = {:#x}", cpu.sscratch, sp);
-    // println!("PRINT: TrapContext 起点 = sp - {} = {:#x}", 34 * 8, sp - 34 * 8);
 
 // M3-3
 
     let ctx_slot = trap_entry(&mut cpu, user_sp);
     println!("PRINT: TrapContext @ {:#x}", ctx_slot as u64);
 
+
+    cpu.scause = 8;         // 来自 U Mode 的 ecall
+    trap_handler(&mut cpu, ctx_slot);
+
+
     let back = unsafe { ctx_slot.read() };
-    println!("PRINT: 读回 —— a0 = {}, sepc = {:#x}, sstatus = {:#x}", back.x[10], back.sepc, back.sstatus);
+    println!("PRINT: 读回 —— sepc = {:#x}", back.sepc);
 
 }
