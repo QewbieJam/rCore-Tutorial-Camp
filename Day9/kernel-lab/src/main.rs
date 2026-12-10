@@ -1,4 +1,7 @@
 
+const CTX_U64: usize = 34;
+
+
 #[repr(C)]
 struct TrapContext {
     x: [u64; 32],       // 定义 32 个通用寄存器, 各 64 位
@@ -32,6 +35,22 @@ impl Cpu {
         self.sepc = ctx.sepc;
     }
 }
+
+
+fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
+    // ① csrrw sp, sscratch sp
+    let mut sp = cpu.sscratch;
+    cpu.sscratch = user_sp;
+
+    // ② addi sp, sp, -34*8
+    sp -= ( CTX_U64 * 8 ) as u64;
+
+    // ③ 34 条 sd
+    let slot = sp as *mut TrapContext;
+    unsafe { slot.write(cpu.save()) };
+    slot
+}
+
 
 
 
@@ -83,20 +102,21 @@ fn main() {
     println!("PRINT: Initialization, cpu.sscratch = {:#x}", cpu.sscratch);
 
     let user_sp = 0x1000_0000u64;           // 用户态 sp
-    let mut sp = user_sp;
-    let tmp = cpu.sscratch;
-    cpu.sscratch = sp;
-    sp = tmp;
+    // let mut sp = user_sp;
+    // let tmp = cpu.sscratch;
+    // cpu.sscratch = sp;
+    // sp = tmp;
 
-    // 内核栈和用户栈的 sp 互换后，TrapContext 就用来在内核栈中保存用户进程的 x[32]、sstatus、sepc
-    println!("PRINT: CPU Sscratch = {:#x}, User Sp = {:#x}", cpu.sscratch, sp);
-    println!("PRINT: TrapContext 起点 = sp - {} = {:#x}", 34 * 8, sp - 34 * 8);
+    // // 内核栈和用户栈的 sp 互换后，TrapContext 就用来在内核栈中保存用户进程的 x[32]、sstatus、sepc
+    // println!("PRINT: CPU Sscratch = {:#x}, User Sp = {:#x}", cpu.sscratch, sp);
+    // println!("PRINT: TrapContext 起点 = sp - {} = {:#x}", 34 * 8, sp - 34 * 8);
 
 // M3-3
 
-    let ctx_slot = unsafe { kstack.as_mut_ptr().add(base) } as *mut TrapContext;
-    unsafe { ctx_slot.write(ctx) };
+    let ctx_slot = trap_entry(&mut cpu, user_sp);
+    println!("PRINT: TrapContext @ {:#x}", ctx_slot as u64);
 
-    let back = unsafe { ctx_slot.read()};
-    println!("PRINT: 读取内容 —— a0 -> {}, sepc -> {:#x}, sstatus -> {:#x}", back.x[10], back.sepc, back.sstatus);
+    let back = unsafe { ctx_slot.read() };
+    println!("PRINT: 读回 —— a0 = {}, sepc = {:#x}, sstatus = {:#x}", back.x[10], back.sepc, back.sstatus);
+
 }
