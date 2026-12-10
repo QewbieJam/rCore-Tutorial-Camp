@@ -63,7 +63,7 @@ fn main() {
 // M3-1
 
     // 4 KB 内核栈, 使用 u64 数组模拟
-    let mut kstack = [0u64; 512];
+    let mut kstack = [0u64; 512];       // *** 由于是定长数组，保存在栈上
 
     // TrapContext 占用 34 个 u64, 存放栈顶
     let base = 512 - 34;
@@ -92,4 +92,11 @@ fn main() {
     println!("PRINT: CPU Sscratch = {:#x}, User Sp = {:#x}", cpu.sscratch, sp);
     println!("PRINT: TrapContext 起点 = sp - {} = {:#x}", 34 * 8, sp - 34 * 8);
 
+// M3-3
+
+    let ctx_slot = unsafe { kstack.as_mut_ptr().add(base) } as *mut TrapContext;
+    unsafe { ctx_slot.write(ctx) };
+
+    let back = unsafe { ctx_slot.read()};
+    println!("PRINT: 读取内容 —— a0 -> {}, sepc -> {:#x}, sstatus -> {:#x}", back.x[10], back.sepc, back.sstatus);
 }
