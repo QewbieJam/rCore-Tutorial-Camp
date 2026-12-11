@@ -25,4 +25,8 @@ impl Task {
         (top - (CTX_U64 * 8) as u64) as *mut TrapContext
     }
 
+    // 当前任务内核栈的栈底（最高地址）
+    pub fn stack_top(&self) -> u64 {
+        self.kstack.as_ptr() as u64 + 512 * 8
+    }
 }

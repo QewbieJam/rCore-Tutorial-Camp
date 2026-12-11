@@ -2,7 +2,7 @@
 use crate::cpu::{Cpu, TrapContext, CTX_U64};
 
 // __alltraps 的前半段：换栈 + 保存现场
-pub fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
+pub unsafe fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
     // ① csrrw sp, sscratch, sp
     let mut sp = cpu.sscratch;
     cpu.sscratch = user_sp;
