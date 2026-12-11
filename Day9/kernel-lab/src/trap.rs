@@ -1,5 +1,6 @@
 // trap 的三个阶段：进入 / 处理 / 返回
 use crate::cpu::{Cpu, TrapContext, CTX_U64};
+use crate::task::Scheduler;
 
 // __alltraps 的前半段：换栈 + 保存现场
 pub unsafe fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
@@ -16,7 +17,7 @@ pub unsafe fn trap_entry(cpu: &mut Cpu, user_sp: u64) -> *mut TrapContext {
     slot
 }
 
-pub fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext) {
+pub fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext, sched: &mut Scheduler) {
     let mut ctx = unsafe { slot.read() };
     println!(
         "[ TRAP ] sepc = {:#x}, scause = {:#x}, stval = {:#x}",
@@ -24,6 +25,10 @@ pub fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext) {
     );
 
     match cpu.scause {
+        5 => {
+            println!("[timer] TIME Reached, Switching...");
+            sched.switch();
+        }
         8 => {
             println!("PRINT: System Call, sepc += 4");
             ctx.sepc += 4; // 跳过已经完成的 ecall
