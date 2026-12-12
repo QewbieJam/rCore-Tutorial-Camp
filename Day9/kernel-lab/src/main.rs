@@ -2,6 +2,8 @@ mod cpu;
 mod task;
 mod trap;
 
+use std::io::{self, Write};
+
 use cpu::{Cpu, TrapContext};
 use task::Task;
 use crate::task::Scheduler;
@@ -27,29 +29,21 @@ fn main() {
     sched.switch();
 
 
-    for round in 0..6 {
-
-        // 1.当前任务发送时钟中断
-        let (pid, top, sepc) = {
-            let cur = sched.current.as_ref().unwrap();
-            let sepc = unsafe { (*cur.ctx_addr()).sepc };
-            (cur.pid, cur.stack_top(), sepc)
-        };
-        cpu.sepc = sepc;
-        cpu.scause = 5;
-        cpu.stval = 0;
-        cpu.sscratch = top;
-
-        // 2. 进内核、换任务、恢复
-        let slot = unsafe { trap_entry(&mut cpu, user_sp) };
-        trap_handler(&mut cpu, slot, &mut sched);
-        let next = sched.current.as_ref().unwrap().ctx_addr();
-        let pc = trap_return(&mut cpu, next);
-        
-        println!("PRINT: round {} | pid original = {} | pid switch = {} | pc = {:#x} ",
-                    round, pid, sched.current.as_ref().unwrap().pid, pc 
-        );
+    let stdin = io::stdin();
+    loop {
+        print!("> ");
+        io::stdout().flush().unwrap();          // print! 后必须 flush()
+        let mut line = String::new();
+        if stdin.read_line(&mut line).unwrap() == 0 {   // 如果系统读取键盘输入失败了（比如硬件坏了）
+            break;                                      // 程序就直接崩溃（Panic）
+        }
+        match line.trim() {                     // 把字符串最开头和最结尾的空格、换行符（\n）、制表符（\t）全部剪掉
+            "quit" | "q" => break,
+            "" => continue,
+            cmd => println!(" Unknown Command \"{cmd}\""),
+        }
     }
+
 
     
     
