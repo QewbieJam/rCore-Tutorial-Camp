@@ -47,6 +47,11 @@ pub fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext, sched: &mut Scheduler
 pub fn trap_return(cpu: &mut Cpu, slot: *mut TrapContext) -> u64 {
     let ctx = unsafe { slot.read() };
     cpu.restore(&ctx);
+
+    // __restore 里的 csrrw sp, sscratch, sp：把 sscratch 换回"新任务"的内核栈底
+    // 现场起点是 slot，栈底 = slot + 272
+    cpu.sscratch = slot as u64 + (CTX_U64 * 8) as u64;
+
     let pc = cpu.sepc; // sret: pc <- sepc
     println!("SYSINFO: trap_return, pc = {:#x}", pc);
     pc
