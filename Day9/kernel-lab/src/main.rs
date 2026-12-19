@@ -65,6 +65,14 @@ fn info(cpu: &Cpu, sched: &Scheduler) {
 }
 
 
+fn list() {
+    println!(" 可用命令: ");
+    println!("  t / timer    触发一次时钟中断 (scause = 5)");
+    println!("  s / syscall  触发一次系统调用 (scause = 8)");
+    println!("  i / info     查看当前任务 / 就绪队列 / CPU 寄存器");
+    println!("  l / list     显示这份命令列表");
+    println!("  q / quit     退出");
+}
 
 
 fn main() {
@@ -97,6 +105,14 @@ fn main() {
         }
         match line.trim() {                     // 把字符串最开头和最结尾的空格、换行符（\n）、制表符（\t）全部剪掉
             "quit" | "q" => break,
+            "list" | "l" => {
+                println!("可用命令:");
+                println!("  t / timer    触发一次时钟中断 (scause = 5)");
+                println!("  s / syscall  触发一次系统调用 (scause = 8)");
+                println!("  i / info     查看当前任务 / 就绪队列 / CPU 寄存器");
+                println!("  l / list     显示这份命令列表");
+                println!("  q / quit     退出");
+            },
             "info" | "i" => {
                 info(&cpu, &sched);     // 打印信息
             },
@@ -107,11 +123,10 @@ fn main() {
                 step(&mut cpu, &mut sched, user_sp, 8); // 系统调用
             },
             "" => continue,
-            cmd => println!(" Unknown Command \"{cmd}\""),
+            cmd => {
+                println!(" Unknown Command \"{cmd}\"");
+                list();
+            },
         }
     }
-
-
-    // 我在兰州动漫游戏节等你 + 丘比果酱 + 小卷子
-    
 }

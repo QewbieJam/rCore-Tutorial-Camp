@@ -46,6 +46,16 @@ pub extern "C" fn rust_main(hartid: usize, dtb: usize) -> ! {
     println!("  load  : {:#x}", board::BOARD.kernel_load);
     println!("==============================================");
 
+    #[cfg(stage_m1)]
+    {
+        println!("[m1] boot stage done (STAGE=m1); halting.");
+        loop {
+            unsafe {
+                core::arch::asm!("wfi");
+            }
+        }
+    }
+
     mm::init();
     mm::run_tests();
 

@@ -1,5 +1,6 @@
 BOARD ?= qemu
 MODE ?= release
+STAGE ?=
 TARGET := riscv64gc-unknown-none-elf
 KERNEL_ELF := target/$(TARGET)/$(MODE)/jupiter-kernel
 
@@ -22,7 +23,7 @@ user:
 	cd user && cargo build --release
 
 kernel: user
-	BOARD=$(BOARD) cargo build $(FEATURES) --$(MODE)
+	BOARD=$(BOARD) STAGE=$(STAGE) cargo build $(FEATURES) --$(MODE)
 
 build: kernel
 

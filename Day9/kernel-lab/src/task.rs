@@ -5,6 +5,7 @@ use crate::cpu::{TrapContext, CTX_U64};
 pub struct Scheduler {
     pub ready: VecDeque<Task>,
     pub current: Option<Task>,
+    pub ticks: u32,     // ticks 计数
 }
 
 impl Scheduler {
@@ -12,6 +13,7 @@ impl Scheduler {
         Scheduler {
             ready: VecDeque::new(),
             current: None,
+            ticks: 0,
         }
     }
     pub fn spawn(&mut self, t: Task){
@@ -19,6 +21,7 @@ impl Scheduler {
     } 
     
     pub fn switch(&mut self) {
+        self.ticks = 0;
         // ① 把"正在跑的任务"摘下来，放回队尾
         if let Some(cur) = self.current.take() {
             self.ready.push_back(cur);

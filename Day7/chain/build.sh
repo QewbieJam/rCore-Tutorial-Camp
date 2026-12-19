@@ -19,5 +19,6 @@ $GCC -march=rv64imac -mabi=lp64 -mcmodel=medany \
      -nostdlib -T linker.ld -o add3.elf runtime.S add3_gcc.s
 
 echo "[4/4] QEMU 运行"
-timeout 10 $QEMU -machine virt -bios default -kernel add3.elf -nographic
+# --foreground：不要放进独立进程组；否则在交互终端里 QEMU 会因 SIGTTOU 被挂起，表现为无输出
+timeout --foreground 10 $QEMU -machine virt -bios default -kernel add3.elf -nographic
 echo

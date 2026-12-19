@@ -26,8 +26,16 @@ pub fn trap_handler(cpu: &mut Cpu, slot: *mut TrapContext, sched: &mut Scheduler
 
     match cpu.scause {
         5 => {
+            sched.ticks += 1;
+            if sched.ticks >= 3 {
+                println!("[timer] {} ticks used up, switching", sched.ticks);
+                sched.switch();     // 内部 ticks 置零
+            } else {
+                println!("[timer] {}/3 tick(s) keep going", sched.ticks);
+            }
+
             println!("[timer] TIME Reached, Switching...");
-            sched.switch();
+            
         }
         8 => {
             println!("PRINT: System Call, sepc += 4");

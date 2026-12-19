@@ -37,3 +37,6 @@ qemu-test/initramfs/lib64/
 qemu-test/initramfs/sbin/
 qemu-test/initramfs/usr/
 Day9/*/target/
+
+Day10/*/target/
+milestones/*/target/
