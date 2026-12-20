@@ -8,6 +8,7 @@
 | M2 Sv39 分页 | `Day8/sv39_pagetable` | `cargo run` | `[L2]/[L1]/[L0]` 逐级走查，`[VA]: 80200000`、`[PA]: 80200000` | 图 2 |
 | M3 陷入处理 | `milestones/m3` | `cargo run` | 三轮 ecall：`sepc = 0x1004 → 0x1008 → 0x100c`（next pc 到 `0x1010`） | 图 3 |
 | M4 任务与调度 | `Day9/kernel-lab` | `cargo run`（交互输入 `t` `t` `t` `i`，`q` 退出） | `[timer] 1/3、2/3 tick(s) keep going`，`3 ticks used up, switching`，`Current PID: 1 → 2`，`sepc 0x1004/0x2004` | 图 4 |
+| M5 裸机 no_std | `Day10/no-std-lab` | `cargo run --release`（QEMU + OpenSBI） | OpenSBI banner + `Hello from no_std`，随后 QEMU 自行退出 | 图 5 |
 
 ## 用法
 
@@ -59,3 +60,12 @@ cd ~/rCore-Tutorial-Camp/Day7/chain
 备选：`cd jupiter-mk && make run STAGE=m1`（输出内核 banner 后停机，`STAGE=m1` 是本次新增的开关）。
 
 说明：论文 3.2 中“缺程序入口地址 → 跳转到地址 0 → 无输出”的亲历，在 QEMU `-kernel` 直接加载 ELF 时不一定能复现（我实测把 entry 改成 0 仍打印 `6`，QEMU/OpenSBI 仍会走到 0x80200000）。如果这段要保留，建议写成“真机/U-Boot 启动路径下”的现象，或按你实际遇到的那条路径描述。
+
+
+---
+
+## 工程线迁移说明
+
+- 内核主工程线已迁至 **Self-OS**（`github.com/QewbieJam/Self-OS`，私有仓库，由 `Day10/no-std-lab` 起步）。
+- 本仓库（rCore-Tutorial-Camp）保留：学习实验（Day1–Day10）、里程碑记录（本文件）、`milestones/` 证据与脚本。
+- 后续内核开发在 Self-OS 进行，节点与验收见其 `ROADMAP.md` / `PROGRESS.md`；本文件只记录已完成的里程碑与证据。
