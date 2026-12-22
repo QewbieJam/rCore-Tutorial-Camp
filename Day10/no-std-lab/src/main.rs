@@ -23,6 +23,19 @@ impl Write for Console {
     }
 }
 
+#[repr(C)]
+struct TrapContext {
+    x: [usize; 32],
+    sstatus: usize,
+    sepc: usize,
+}
+
+fn read_scause() -> usize {
+    let v: usize;
+    unsafe { asm!("csrr {0}, scause", out(reg) v) };
+    v
+}
+
 
 extern "C" {
     fn trap_entry();
@@ -56,8 +69,9 @@ fn sbi_shutdown() -> ! {
 }
 
 #[no_mangle]
-extern "C" fn trap_handler(scause: usize, sepc: usize, stval: usize) -> ! {
-    print("TRAP scause = ");
+extern "C" fn trap_handler(cx: &mut TrapContext) {
+    let scause = read_scause();
+    print("[WARN] TRAP scause = ");
     print(match scause {
         3 => "breakpoint",
         2 => "illegal instruction",
@@ -65,19 +79,22 @@ extern "C" fn trap_handler(scause: usize, sepc: usize, stval: usize) -> ! {
         _ => "others",
     });
     print("\n");
-    let _ = (sepc, stval);
-    sbi_shutdown()
+
+    let half = unsafe { *(cx.sepc as *const u16) } as usize;
+    let len = if half & 0b11 == 0b11 { 4 } else { 2 };
+    cx.sepc += len;
 }
 
 
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
-    print("Hello from no_std\n");
+    print("[PRINT] Hello from no_std\n");
     
     unsafe {
         asm!("csrw stvec, {0}", in(reg) trap_entry as *const () as usize);
         asm!("ebreak");
     }
     
+    print("[INFO] back from trap\n");
     sbi_shutdown();
 }
