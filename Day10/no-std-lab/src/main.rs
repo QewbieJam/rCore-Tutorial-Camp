@@ -11,6 +11,25 @@ global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("trap.asm"));
 
 
+#[repr(C, align(4096))]
+struct RootTable([u64; 512]);
+
+static mut ROOT: RootTable = RootTable([0; 512]);
+
+// ADD CAUTION
+fn enable_paging() {
+    unsafe {
+        // vpn2
+        let root = core::ptr::addr_of_mut!(ROOT) as *mut u64;
+        *root.add(2) = (0x80000u64 << 10) | 0b1111;
+        // satp 前 8 位 1000, Sv39
+        let satp = (8u64 << 60) | ((root as usize >> 12) as u64);
+        asm!("csrw satp, {0}", in(reg) satp);
+        asm!("sfence.vma");
+    }
+
+}
+
 
 struct Console;
 
@@ -89,12 +108,14 @@ extern "C" fn trap_handler(cx: &mut TrapContext) {
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
     print("[PRINT] Hello from no_std\n");
+    enable_paging();
+    print("[PRINT] Sv39 Paging ON\n");
     
     unsafe {
         asm!("csrw stvec, {0}", in(reg) trap_entry as *const () as usize);
         asm!("ebreak");
     }
     
-    print("[INFO] back from trap\n");
+    print("[INFO] Back from Trap\n");
     sbi_shutdown();
 }
