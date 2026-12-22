@@ -1,5 +1,6 @@
 .section .text
 .global trap_entry
+.balign 4
 
 trap_entry:
     addi sp, sp, -34*8
