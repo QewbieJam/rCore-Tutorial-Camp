@@ -1,73 +1,87 @@
 #![no_std]
 #![no_main]
 
-
-mod sbi;
 mod paging;
+mod sbi;
 mod trap;
+mod user;
 
-
-use core::arch::{global_asm, asm};
+use core::arch::{asm, global_asm};
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
-use sbi::{print, sbi_shutdown};
-use paging::enable_paging;
-use crate::sbi::sbi_putchar;
 
+use paging::{PA_4K_PAGE, PA_SCRATCH, VA_4K_PAGE, VA_ALIAS_PAGE};
+use sbi::{fail, ok, print, putchar, shutdown, stage, todo};
 
 global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("trap.asm"));
-
 
 struct Console;
 
 impl Write for Console {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         for b in s.bytes() {
-            sbi_putchar(b);
+            putchar(b);
         }
         Ok(())
     }
 }
 
-
 extern "C" {
     fn trap_entry();
 }
 
-
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     let _ = writeln!(Console, "[PANIC] {}", info);
-    sbi_shutdown();
+    shutdown();
 }
 
+const TOTAL: u32 = 6;
+const SCRATCH_VALUE: u64 = 0xDEAD_BEEF_CAFE_BABE;
 
+fn check_alias() -> bool {
+    unsafe {
+        core::ptr::write_volatile(VA_ALIAS_PAGE as *mut u64, SCRATCH_VALUE);
+        core::ptr::read_volatile(PA_SCRATCH as *const u64) == SCRATCH_VALUE
+    }
+}
+
+fn check_4k_page() -> bool {
+    unsafe {
+        core::ptr::write_volatile(VA_4K_PAGE as *mut u64, SCRATCH_VALUE);
+        core::ptr::read_volatile(PA_4K_PAGE as *const u64) == SCRATCH_VALUE
+    }
+}
 
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
-    print("[PRINT] Hello from no_std\n");
-    enable_paging();
-    print("[PRINT] Sv39 Paging \x1b[32mON\x1b[0m\n");
-    
+    print("=== Self-OS ===\n");
+
+    stage(1, TOTAL, "内核启动");
+    ok("SBI 串口输出");
+
+    stage(2, TOTAL, "开启 Sv39 分页");
+    paging::enable();
+    ok("VA=PA 恒等映射 0x80000000..0xbfffffff");
+
+    stage(3, TOTAL, "别名映射");
+    if check_alias() { ok("VA 0x47000000 -> PA 0x87000000"); }
+    else { fail("VA/PA 别名不一致"); }
+
+    stage(4, TOTAL, "4K 页映射");
+    if check_4k_page() { ok("VA 0x00001000 -> PA 0x86000000"); }
+    else { fail("4K 页映射不一致"); }
+
+    stage(5, TOTAL, "内核 trap（ebreak）");
     unsafe {
         asm!("csrw stvec, {0}", in(reg) trap_entry as *const () as usize);
         asm!("ebreak");
     }
-    
-    unsafe {
-        let via_va = 0x4700_0000 as *mut u64;
-        let via_pa = 0x8700_0000 as *mut u64;
-        *via_va = 0xDEAD_BEEF_CAFE_BABE;
-        if *via_pa == 0xDEAD_BEEF_CAFE_BABE {
-            print("[PRINT] VA -> PA alias \x1b[32mOK\x1b[0m\n");
-        } else {
-            print("[PRINT] VA -> PA alias \x1b[31mFailed\x1b[0m\n");
-        }
-    }
+    ok("scause=3 breakpoint 已返回");
 
-
-
-    print("[INFO] Back from Trap\n");
-    sbi_shutdown();
+    stage(6, TOTAL, "进入用户态");
+    user::load();
+    todo("sret -> U: sepc=0x00010000, sp=0x00021000");
+    user::enter();
 }
