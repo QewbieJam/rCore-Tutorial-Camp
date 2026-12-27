@@ -11,14 +11,14 @@ use core::arch::{global_asm, asm};
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
 use sbi::{fail, ok, print, sbi_putchar, sbi_shutdown, stage};
-use paging::enable_paging;
+use paging::{enable_paging, PA_4K_PAGE, VA_4K_PAGE};
 
 
 global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("trap.asm"));
 
 
-const TOTAL: u32 = 4;
+const TOTAL: u32 = 5;
 const VA_ALIAS_PAGE: usize = 0x4700_0000;
 const PA_SCRATCH: usize = 0x8700_0000;
 const SCRATCH_VALUE: u64 = 0xDEAD_BEEF_CAFE_BABE;
@@ -81,6 +81,18 @@ pub extern "C" fn rust_main() -> ! {
             ok("VA 0x47000000 -> PA 0x87000000");
         } else {
             fail("VA/PA 别名不一致");
+        }
+    }
+
+    stage(5, TOTAL, "4K 页映射");
+    unsafe {
+        let via_va = VA_4K_PAGE as *mut u64;
+        let via_pa = PA_4K_PAGE as *mut u64;
+        *via_va = SCRATCH_VALUE;
+        if *via_pa == SCRATCH_VALUE {
+            ok("VA 0x00001000 -> PA 0x86000000");
+        } else {
+            fail("4K 映射不一致");
         }
     }
 

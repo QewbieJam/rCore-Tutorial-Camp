@@ -49,8 +49,12 @@ fn to_pte(pa: usize, flags: u64) -> u64 {
 fn map_gigapage(root: *mut u64, vpn2: usize, pa: usize, flags: u64) {
     unsafe { *root.add(vpn2) = to_pte(pa, flags) }
 }
-
     // map_gigapage(root, 1, PA_RAM_BASE, PTE_KERNEL);
+
+fn map_4k(l0: *mut u64, vpn0: usize, pa: usize, flags:u64) {
+    unsafe { *l0.add(vpn0) = to_pte(pa, flags) }
+}
+
 
 
 // ADD CAUTION
@@ -69,6 +73,18 @@ pub fn enable_paging() {
 
     // 3) 别名：VA 0x4000_0000 段 -> 同一块物理内存
     map_gigapage(root, 1, PA_RAM_BASE, PTE_KERNEL);
+
+    // 4) 三层 4K 映射: VA 0x0000_1000 -> PA 0x8600_0000
+    let l1 = core::ptr::addr_of_mut!(L1) as *mut u64;
+    let l0 = core::ptr::addr_of_mut!(L0) as *mut u64;
+
+    unsafe {
+        *root.add(0) = to_pte(l1 as usize, PTE_POINTER);    // L2 -> L1
+        *l1.add(0) = to_pte(l0 as usize, PTE_POINTER);      // L1 -> L0
+    }
+
+    mao_4k(l0, 1, PA_4K_PAGE, PTE_KERNEL);
+
 
     unsafe { asm!("sfence.vma"); }
 
