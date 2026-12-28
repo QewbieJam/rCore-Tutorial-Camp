@@ -83,7 +83,10 @@ pub fn enable_paging() {
         *l1.add(0) = to_pte(l0 as usize, PTE_POINTER);      // L1 -> L0
     }
 
-    mao_4k(l0, 1, PA_4K_PAGE, PTE_KERNEL);
+    map_4k(l0, 1, PA_4K_PAGE, PTE_KERNEL);
+    map_4k(l0, 16, PA_USER_CODE, PTE_USER_CODE);       // VA 0x0001_0000 -> PA 0x8400_0000
+    map_4k(l0, 32, PA_USER_STACK, PTE_USER_STACK);      // VA 0x0002_0000 -> PA 0x8500_0000
+
 
 
     unsafe { asm!("sfence.vma"); }
