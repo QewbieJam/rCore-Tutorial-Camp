@@ -5,6 +5,7 @@
 mod sbi;
 mod paging;
 mod trap;
+mod user;
 
 
 use core::arch::{global_asm, asm};
@@ -18,7 +19,7 @@ global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("trap.asm"));
 
 
-const TOTAL: u32 = 5;
+const TOTAL: u32 = 6;
 const VA_ALIAS_PAGE: usize = 0x4700_0000;
 const PA_SCRATCH: usize = 0x8700_0000;
 const SCRATCH_VALUE: u64 = 0xDEAD_BEEF_CAFE_BABE;
@@ -95,6 +96,13 @@ pub extern "C" fn rust_main() -> ! {
             fail("4K 映射不一致");
         }
     }
+
+    stage(6, TOTAL, "进入用户态");
+    user::load();
+    todo!("sret → U");
+    user::enter();
+
+
 
 
     sbi_shutdown();

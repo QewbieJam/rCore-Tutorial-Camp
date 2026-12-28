@@ -1,5 +1,5 @@
 use core::arch::asm;
-use crate::sbi::{print, print_hex, print_num};
+use crate::sbi::{print, print_hex, print_num, sbi_shutdown};
 
 
 #[repr(C)]
@@ -37,6 +37,13 @@ extern "C" fn trap_handler(cx: &mut TrapContext) {
     print(") sepc=");
     print_hex(cx.sepc);
     print("\n");
+
+
+    if scause == 8 {
+        print("      -> 系统调用演示结束\n");
+        sbi_shutdown();
+    }
+
 
     let half = unsafe { *(cx.sepc as *const u16) } as usize;
     let len = if half & 0b11 == 0b11 { 4 } else { 2 };
